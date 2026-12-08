@@ -99,13 +99,15 @@ def syrup_generate(
     model.eval()
     device = next(model.reward_head.parameters()).device
     stops = stop_token_ids(model, tokenizer)
-    pad = tokenizer.pad_token_id
 
     prompt_ids, neutral_ids = prompt_ids.to(device), neutral_ids.to(device)
     system_ids, user_ids = system_ids.to(device), user_ids.to(device)
 
-    system_mask = (system_ids != pad).long()
-    user_mask = (user_ids != pad).long()
+    # Each input is one unpadded sequence, so every position is real, as in training
+    # (collate_pairs). Comparing with pad_token_id would also mask template tokens when the
+    # tokenizer has no pad token and load_tokenizer falls back to EOS (<|eot_id|> on Llama-3).
+    system_mask = torch.ones_like(system_ids)
+    user_mask = torch.ones_like(user_ids)
     system_h, _, _ = model.encode(system_ids, system_mask)
     user_h, _, _ = model.encode(user_ids, user_mask, last_logits_only=True)
     user_h = user_h.float()
